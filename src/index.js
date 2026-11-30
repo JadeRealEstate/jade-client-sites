@@ -2135,6 +2135,13 @@ async function handleLanding(parts){
   const ag=await fetchAgentCard(page.agent_id);
   return htmlResp(renderLanding(slug,page,ag),200);
 }
+const LANDING_SECTIONS=['card','services','about','testimonials','faqs','next','links'];
+function landingSectionOrder(d){
+  const saved=(d&&Array.isArray(d.sectionOrder))?d.sectionOrder.filter(k=>LANDING_SECTIONS.includes(k)):[];
+  const out=[...new Set(saved)];
+  LANDING_SECTIONS.forEach(k=>{ if(!out.includes(k)) out.push(k); });
+  return out;
+}
 function renderLanding(slug,page,ag){
   const d=page.data||{}; const g=d.guide||{}; const brand=ag.brand||{};
   const mode=(d.brandMode==='agent')?'agent':'jade';
@@ -2231,7 +2238,15 @@ function renderLanding(slug,page,ag){
   const svcArr=(Array.isArray(d.services)?d.services:[]).filter(x=>x&&x.title);
   const servicesHtml=svcArr.length?`<div class="sec"><div class="sect">How I can help</div>${svcArr.map(x=>`<div class="faq"><div class="fq">${esc(x.title)}</div>${x.desc?`<div class="fa">${esc(x.desc)}</div>`:''}${secURL(x.url)?`<div style="margin-top:4px"><a class="lk" style="display:inline-block;width:auto;padding:6px 12px" href="${esc(secURL(x.url))}" target="_blank" rel="noopener">Learn more</a></div>`:''}</div>`).join('')}</div>`:'';
   const bookHtml=(isMain&&bookingUrl&&guides.length>0&&!nextStepTxt)?`<div class="sec nextstep"><div class="nx">Ready when you are</div><a class="nxbtn" href="${esc(bookingUrl)}" target="_blank" rel="noopener">Book a time</a></div>`:'';
-  const sectionsHtml=servicesHtml+aboutHtml+testiHtml+faqHtml+nextHtml+bookHtml;
+  // Section order: agents can reorder these blocks in the editor (d.sectionOrder).
+  // No saved order = the original fixed order, so older pages render exactly as before.
+  const linksBlock=linkHtml?`<div class="links">${linkHtml}</div>`:'';
+  const blocks={card:captureCard,services:servicesHtml,about:aboutHtml,testimonials:testiHtml,faqs:faqHtml,next:nextHtml+bookHtml,links:linksBlock};
+  const order=landingSectionOrder(d);
+  const customOrder=order.join()!==LANDING_SECTIONS.join();
+  const firstFilled=order.find(k=>blocks[k]);
+  if(customOrder&&firstFilled==='links') blocks.links=`<div class="links lfirst">${linkHtml}</div>`;
+  const bodyBlocks=order.map(k=>blocks[k]||'').join('');
   const avatarHtml=avatar?`<img class="av" src="${esc(avatar)}" alt="">`:`<div class="av ph">${esc((displayName||'J').slice(0,1))}</div>`;
   const _ti=d.topImage||'both'; const _showLogo=(_ti==='both'||_ti==='logo')&&logo; const _showAv=(_ti==='both'||_ti==='headshot')&&avatar; const headImgs=((_showLogo?`<img class="logo" src="${esc(logo)}" alt="">`:'')+(_showAv?`<img class="av" src="${esc(avatar)}" alt="">`:''))||avatarHtml;
   const footer=mode==='agent'?esc(brand.business||displayName):'Jade Real Estate';
@@ -2293,6 +2308,7 @@ button:disabled{opacity:.6}
 .fq{font-weight:700;font-size:14.5px;margin-bottom:3px}
 .fa{font-size:13.5px;opacity:.9;line-height:1.5}
 .nextstep{text-align:center}
+.links.lfirst{margin-top:22px}
 .nx{font-size:15px;font-weight:700;margin-bottom:10px}
 .nxbtn{display:inline-block;background:var(--btn);color:#fff;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:10px}
 /* layout: editorial */
@@ -2326,7 +2342,7 @@ button:disabled{opacity:.6}
     ${tagline?`<div class="tag">${tagline}</div>`:''}
     ${socHtml}
   </div>
-  ${layout==='split'?`<div class="rightcol">${captureCard}${sectionsHtml}${linkHtml?`<div class="links">${linkHtml}</div>`:''}</div>`:`${captureCard}${sectionsHtml}${linkHtml?`<div class="links">${linkHtml}</div>`:''}`}
+  ${layout==='split'?`<div class="rightcol">${bodyBlocks}</div>`:bodyBlocks}
   <div class="foot"><span class="lg">Jade</span> · ${footer}</div>
 </div>
 ${(showForm&&!guideMode)?`<script>
