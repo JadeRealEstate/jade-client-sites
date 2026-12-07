@@ -2612,6 +2612,23 @@ async function handleSitePreview(request){
   const html=kind==='linkbio'?renderLinkBio(content,(content.brand&&content.brand.name)||''):renderAgentSite(content,(content.brand&&content.brand.name)||'');
   return new Response(html,{headers:Object.assign({'content-type':'text/html; charset=utf-8'},AS_CORS)});
 }
+// ===== Agent's own domain (www.theirname.com) -> their published site =====
+// The domain is connected from the agent app (/api/site-domain), which registers it
+// with Cloudflare and routes it here. Only the site itself is served on it.
+function isJadeHost(h){ return h==='localhost'||h==='127.0.0.1'||/(^|\.)jaderealestate\.com$/.test(h)||/\.workers\.dev$/.test(h)||/\.pages\.dev$/.test(h); }
+async function handleCustomDomain(request,url,host){
+  if(url.pathname==='/robots.txt') return new Response('User-agent: *\nAllow: /\n',{headers:{'content-type':'text/plain'}});
+  if(url.pathname==='/favicon.ico') return Response.redirect('https://agentapp.jaderealestate.com/jade-favicon-32.png',302);
+  if(url.pathname!=='/'&&url.pathname!=='') return Response.redirect('https://'+host+'/',301);
+  let row=null;
+  try{ const r=await fetch(`${SB}/rest/v1/rpc/get_agent_site_by_domain`,{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_host:host})}); const j=await r.json(); row=Array.isArray(j)?j[0]:null; }catch(e){}
+  if(!row||!row.published||row.kind!=='website'){
+    return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Coming soon</title><style>body{font-family:Arial,sans-serif;background:#f2efeb;color:#15201a;display:grid;place-items:center;min-height:100vh;margin:0}p{color:#546751}</style></head><body><div><h1>Coming soon</h1><p>This site isn’t published yet.</p></div></body></html>',{status:404,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}});
+  }
+  const html=renderAgentSite(row.published,row.title||'',{slug:row.slug,live:true});
+  return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public, max-age=120'}});
+}
+
 async function handleAgentSite(parts, kind){
   const slug=decodeURIComponent(parts[1]||'').toLowerCase().replace(/[^a-z0-9-]/g,'');
   if(!slug) return notFound();
@@ -3190,6 +3207,8 @@ async function handleHubDemo(parts, env, notFound) {
 export default {
   async fetch(request, env){
     const url=new URL(request.url); const parts=url.pathname.split('/').filter(Boolean);
+    const _host=url.hostname.toLowerCase();
+    if(!isJadeHost(_host)) return await handleCustomDomain(request,url,_host);
     if(parts[0]==='q'){ return await handleQuestionnaire(parts); }
     if(parts[0]==='f'){ return await handleForm(parts); }
     if(parts[0]==='site'){ return await handlePortalSite(parts, request); }
