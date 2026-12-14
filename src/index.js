@@ -2428,6 +2428,23 @@ function asFavicon(b){ b=b||{}; const col=asColors(b);
   return '<link rel="icon" type="image/svg+xml" href="'+asMono(b.name,col.p)+'">';
 }
 function asUrl(u){ u=String(u||'').trim(); if(!u) return ''; if(/^(https?:|mailto:|tel:|#|\/)/i.test(u)) return u; return 'https://'+u; }
+// The agent's booking link, from anything the site saved: contact, hero button,
+// a Book-a-call section, or the Call-to-actions list. Sites made before the
+// editor read the Scheduler often have it only in the Call-to-actions list.
+function asBookLink(pub){
+  pub=pub||{}; const c=pub.contact||{}; const h=pub.hero||{}; const secs=Array.isArray(pub.sections)?pub.sections:[]; const ctas=Array.isArray(pub.ctas)?pub.ctas:[];
+  const real=function(x){ x=String(x||'').trim(); return (x&&!/^#/.test(x))?x:''; };
+  const bs=secs.find(function(s){return s&&s.type==='booking'&&real(s.bookingUrl||s.url);});
+  const cb=ctas.find(function(x){return x&&x.type==='booking'&&real(x.href);}) || ctas.find(function(x){return x&&/\/book\//.test(String(x.href||''));});
+  return [c.bookingUrl,(h.ctaPrimary&&h.ctaPrimary.href),(bs&&(bs.bookingUrl||bs.url)),(cb&&cb.href)].map(real).find(function(x){return !!x;})||'';
+}
+// Where a booking button goes when the agent has no booking link: email, then phone.
+function asBookFallback(pub){
+  const c=(pub&&pub.contact)||{};
+  if(c.email&&/@/.test(c.email)) return 'mailto:'+String(c.email).trim()+'?subject='+encodeURIComponent('Let\u2019s talk');
+  const d=String(c.phone||'').replace(/[^0-9+]/g,''); if(d) return 'tel:'+d;
+  return '';
+}
 function tagBook(h){ h=String(h||''); return (/\/book\//.test(h) && !/[?&]src=/.test(h)) ? (h+(h.indexOf('?')>=0?'&':'?')+'src=website') : h; }
 function asTel(p){ const d=String(p||'').replace(/[^0-9+]/g,''); return d; }
 function asLegal(pub){
@@ -2476,7 +2493,7 @@ function asSection(sec, pub, opts){
     return '<section class="as-sec as-alt"'+idAttr+'><div class="as-wrap as-narrow">'+title+body+'<div class="as-reslist">'+staticCards+'</div></div></section>';
   }
   if(t==='gallery'){ const imgs=(sec.images||[]).filter(function(im){return im&&im.url;}); if(!imgs.length&&!sec.title) return ''; const n=(imgs.length===2||imgs.length===4)?2:(imgs.length<=1?1:3); const items=imgs.map(function(im){return '<figure class="as-gi"><img src="'+esc(asUrl(im.url))+'" alt="'+asAlt(im.alt)+'" loading="lazy">'+(im.caption?'<figcaption>'+esc(im.caption)+'</figcaption>':'')+'</figure>';}).join(''); return '<section class="as-sec as-gal"'+idAttr+'><div class="as-wrap">'+title+body+'<div class="as-gallery as-gn'+n+'">'+items+'</div></div></section>'; }
-  if(t==='booking'){ const url=sec.bookingUrl||sec.url||(pub.contact&&pub.contact.bookingUrl)||'#'; return '<section class="as-sec as-cta"'+idAttr+'><div class="as-wrap as-narrow" style="text-align:center">'+title+body+'<a class="as-btn" href="'+esc(tagBook(asUrl(url)))+'">'+esc(sec.ctaLabel||'Book a call')+'</a></div></section>'; }
+  if(t==='booking'){ const own=String(sec.bookingUrl||sec.url||'').trim(); const url=(own&&!/^#/.test(own))?tagBook(asUrl(own)):(opts.bookHref||''); return '<section class="as-sec as-cta"'+idAttr+'><div class="as-wrap as-narrow" style="text-align:center">'+title+body+(url?'<a class="as-btn" href="'+esc(url)+'"'+(/^https?:/i.test(url)?' target="_blank" rel="noopener"':'')+'>'+esc(sec.ctaLabel||'Book a call')+'</a>':'')+'</div></section>'; }
   return '<section class="as-sec"'+idAttr+'><div class="as-wrap as-narrow">'+title+body+img+'</div></section>';
 }
 function asFonts(b){
@@ -2576,12 +2593,17 @@ function renderAgentSite(pub, title, opts){
   pub=pub||{}; const b=pub.brand||{}; const c=pub.contact||{}; const col=asColors(b); const fn=asFonts(b);
   const hero=pub.hero||{}; const secs=Array.isArray(pub.sections)?pub.sections:[];
   const navItems=secs.filter(function(s){return s.enabled!==false && s.inNav && s.title;}).map(function(s){return '<a href="#'+esc(s.id||s.type)+'">'+esc(s.navLabel||s.title)+'</a>';}).join('');
-  const bookingSec=secs.find(function(s){return s&&s.type==='booking'&&(s.bookingUrl||s.url);});
-  const extBook=[(pub.contact&&pub.contact.bookingUrl),(hero.ctaPrimary&&hero.ctaPrimary.href),(bookingSec&&(bookingSec.bookingUrl||bookingSec.url))].map(function(x){return String(x||'').trim();}).find(function(x){return x&&x!=='#'&&!/^#/.test(x);})||'';
-  const bookUrl=asUrl(extBook||'#');
+  const extBook=asBookLink(pub);
+  const bookUrl=extBook?tagBook(asUrl(extBook)):asBookFallback(pub);
+  const bookTgt=/^https?:/i.test(bookUrl)?' target="_blank" rel="noopener"':'';
+  // In-page links (#resources) point at a section by its type; sections are keyed by id.
+  const onPage=function(h){ h=String(h||'').trim(); if(!/^#/.test(h)) return h; const key=h.slice(1); if(!key) return ''; const hit=secs.find(function(s){return s&&s.enabled!==false&&(s.id===key);})||secs.find(function(s){return s&&s.enabled!==false&&s.type===key;}); return hit?('#'+(hit.id||hit.type)):''; };
+  opts=Object.assign({},opts,{bookHref:bookUrl});
   const logo=b.logoUrl?('<img class="as-logo" src="'+esc(asUrl(b.logoUrl))+'" alt="'+esc(b.name||'')+'">'):('<span class="as-word">'+esc(b.name||c.name||'')+'</span>');
   const cta1=hero.ctaPrimary||{label:'Book a call',href:bookUrl}; const cta2=hero.ctaSecondary;
-  const cta1href=tagBook((cta1.href&&cta1.href!=='#'&&!/^#/.test(cta1.href))?asUrl(cta1.href):bookUrl);
+  const cta1href=(cta1.href&&String(cta1.href).trim()&&!/^#/.test(String(cta1.href).trim()))?tagBook(asUrl(cta1.href)):(onPage(cta1.href)||bookUrl);
+  const cta1tgt=/^https?:/i.test(cta1href)?' target="_blank" rel="noopener"':'';
+  const cta2href=cta2&&cta2.label?(/^#/.test(String(cta2.href||'').trim())||!String(cta2.href||'').trim()?onPage(cta2.href||''):asUrl(cta2.href)):'';
   const heroImg=hero.image?('<div class="as-heroimg"><img src="'+esc(asUrl(hero.image))+'" alt="'+asAlt(hero.imageAlt)+'"></div>'):''; const tpl=asTemplate(pub);
   const head='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     +'<title>'+esc(asPageTitle(pub,title))+'</title>'+asFavicon(b)
@@ -2621,12 +2643,12 @@ function renderAgentSite(pub, title, opts){
     +'.as-ftr{background:var(--ink);color:#cdd6cc;padding:40px 0;margin-top:0}.as-ftr .as-wrap{max-width:900px}.as-fbrand{font-family:var(--serif);font-size:22px;color:#fff}.as-fc{margin:6px 0 16px}.as-fc a{color:#cdd6cc;text-decoration:none}.as-eho{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;letter-spacing:.04em;color:#fff;margin-bottom:10px}.as-legal{font-size:12px;line-height:1.6;color:#9fb09d;margin:0 0 10px}.as-copy{font-size:12px;color:#7f907d;margin:0}'
     +'@media(max-width:760px){.as-nav{display:none}.as-split,.as-grid3,.as-grid2,.as-lf{grid-template-columns:1fr}}'
     +'</style>'+asExtraCss(pub,tpl)+'</head><body'+(tpl!=='classic'?' class="as-t-'+tpl+'"':'')+'>';
-  const header='<header class="as-hd"><div class="as-hdin">'+logo+'<nav class="as-nav">'+navItems+'<a class="as-btn" href="'+esc(bookUrl)+'">'+esc((pub.contact&&pub.contact.ctaLabel)||'Book a call')+'</a></nav></div></header>';
+  const header='<header class="as-hd"><div class="as-hdin">'+logo+'<nav class="as-nav">'+navItems+(bookUrl?'<a class="as-btn" href="'+esc(bookUrl)+'"'+bookTgt+'>'+esc((pub.contact&&pub.contact.ctaLabel)||'Book a call')+'</a>':'')+'</nav></div></header>';
   const ctas=Array.isArray(pub.ctas)?pub.ctas.filter(function(c){return c&&c.enabled!==false&&c.href&&String(c.href).trim();}):[];
   const featCtas=ctas.filter(function(c){return c.featured;});
   const restCtas=ctas.filter(function(c){return !c.featured;});
   const ext=function(u){return /^https?:/i.test(String(u||''))?' target="_blank" rel="noreferrer"':'';};
-  const heroBtns=featCtas.length?featCtas.map(function(c,i){return '<a class="as-btn'+(i>0?' ghost':'')+'" href="'+esc(tagBook(asUrl(c.href)))+'"'+ext(c.href)+'>'+esc(c.label||'Get in touch')+'</a>';}).join(''):('<a class="as-btn" href="'+esc(cta1href)+'">'+esc(cta1.label||'Book a call')+'</a>'+(cta2&&cta2.label?'<a class="as-btn ghost" href="'+esc(asUrl(cta2.href||'#'))+'">'+esc(cta2.label)+'</a>':''));
+  const heroBtns=featCtas.length?featCtas.map(function(c,i){return '<a class="as-btn'+(i>0?' ghost':'')+'" href="'+esc(tagBook(asUrl(c.href)))+'"'+ext(c.href)+'>'+esc(c.label||'Get in touch')+'</a>';}).join(''):((cta1href?'<a class="as-btn" href="'+esc(cta1href)+'"'+cta1tgt+'>'+esc(cta1.label||'Book a call')+'</a>':'')+(cta2href?'<a class="as-btn ghost" href="'+esc(cta2href)+'"'+ext(cta2href)+'>'+esc(cta2.label)+'</a>':''));
   const ctaStrip=restCtas.length?('<section class="as-sec"><div class="as-wrap as-narrow" style="text-align:center"><div class="as-h2" style="font-size:22px">Get in touch</div><div class="as-ctastrip">'+restCtas.map(function(c){return '<a class="as-pill" href="'+esc(tagBook(asUrl(c.href)))+'"'+ext(c.href)+'>'+esc(c.label||'Link')+'</a>';}).join('')+'</div></div></section>'):'';
   const heroHtml='<section class="as-hero'+(heroImg&&tpl!=='classic'?' has-img':'')+'"><div class="as-wrap">'+(tpl!=='classic'?'<div class="as-htext">':'')
     +(hero.eyebrow?'<div class="as-eyebrow">'+esc(hero.eyebrow)+'</div>':'')
