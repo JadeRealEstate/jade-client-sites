@@ -2447,9 +2447,9 @@ function asSection(sec, pub, opts){
   const t=sec.type||'text'; const title=sec.title?('<h2 class="as-h2">'+esc(sec.title)+'</h2>'):'';
   const idAttr=' id="'+esc(sec.id||t)+'"';
   const body=sec.body?('<div class="as-body">'+esc(sec.body).replace(/\n{2,}/g,'</p><p>').replace(/\n/g,'<br>').replace(/^/,'<p>').replace(/$/,'</p>')+'</div>'):'';
-  const img=sec.image?('<div class="as-simg"><img src="'+esc(asUrl(sec.image))+'" alt=""></div>'):'';
+  const img=sec.image?('<div class="as-simg"><img src="'+esc(asUrl(sec.image))+'" alt="'+asAlt(sec.imageAlt)+'"></div>'):'';
   if(t==='about'){ return '<section class="as-sec as-about"'+idAttr+'><div class="as-wrap as-split">'+(img||'')+'<div>'+title+body+'</div></div></section>'; }
-  if(t==='services'){ const items=(sec.items||[]).map(function(it){return '<div class="as-card"><div class="as-ct">'+esc(it.title||'')+'</div>'+(it.body?'<p>'+esc(it.body)+'</p>':'')+'</div>';}).join(''); return '<section class="as-sec"'+idAttr+'><div class="as-wrap">'+title+body+'<div class="as-grid3">'+items+'</div></div></section>'; }
+  if(t==='services'){ const items=(sec.items||[]).map(function(it){return '<div class="as-card">'+(it.image?'<img class="as-cimg" src="'+esc(asUrl(it.image))+'" alt="'+asAlt(it.imageAlt)+'" loading="lazy">':'')+'<div class="as-ct">'+esc(it.title||'')+'</div>'+(it.body?'<p>'+esc(it.body)+'</p>':'')+'</div>';}).join(''); return '<section class="as-sec"'+idAttr+'><div class="as-wrap">'+title+body+'<div class="as-grid3">'+items+'</div></div></section>'; }
   if(t==='faqs'){ const items=(sec.items||[]).map(function(it){return '<details class="as-faq"><summary>'+esc(it.q||it.title||'')+'</summary><div>'+esc(it.a||it.body||'')+'</div></details>';}).join(''); return '<section class="as-sec as-alt"'+idAttr+'><div class="as-wrap as-narrow">'+title+body+items+'</div></section>'; }
   if(t==='testimonials'){ const items=(sec.items||[]).map(function(it){return '<figure class="as-quote"><blockquote>&ldquo;'+esc(it.quote||it.body||'')+'&rdquo;</blockquote><figcaption>'+esc(it.name||'')+'</figcaption></figure>';}).join(''); return '<section class="as-sec"'+idAttr+'><div class="as-wrap">'+title+'<div class="as-grid2">'+items+'</div></div></section>'; }
   if(t==='resources'){
@@ -2475,6 +2475,7 @@ function asSection(sec, pub, opts){
     const staticCards=items.map(function(it){ const href=it.url?asUrl(it.url):'#'; const label=(it.lead!==false&&it.resourceId)?'Get the guide':'Download'; return card(it,'<a class="as-btn ghost" href="'+esc(href)+'"'+(it.url?' target="_blank" rel="noopener"':'')+'>'+label+'</a>'); }).join('');
     return '<section class="as-sec as-alt"'+idAttr+'><div class="as-wrap as-narrow">'+title+body+'<div class="as-reslist">'+staticCards+'</div></div></section>';
   }
+  if(t==='gallery'){ const imgs=(sec.images||[]).filter(function(im){return im&&im.url;}); if(!imgs.length&&!sec.title) return ''; const n=(imgs.length===2||imgs.length===4)?2:(imgs.length<=1?1:3); const items=imgs.map(function(im){return '<figure class="as-gi"><img src="'+esc(asUrl(im.url))+'" alt="'+asAlt(im.alt)+'" loading="lazy">'+(im.caption?'<figcaption>'+esc(im.caption)+'</figcaption>':'')+'</figure>';}).join(''); return '<section class="as-sec as-gal"'+idAttr+'><div class="as-wrap">'+title+body+'<div class="as-gallery as-gn'+n+'">'+items+'</div></div></section>'; }
   if(t==='booking'){ const url=sec.bookingUrl||sec.url||(pub.contact&&pub.contact.bookingUrl)||'#'; return '<section class="as-sec as-cta"'+idAttr+'><div class="as-wrap as-narrow" style="text-align:center">'+title+body+'<a class="as-btn" href="'+esc(tagBook(asUrl(url)))+'">'+esc(sec.ctaLabel||'Book a call')+'</a></div></section>'; }
   return '<section class="as-sec"'+idAttr+'><div class="as-wrap as-narrow">'+title+body+img+'</div></section>';
 }
@@ -2488,6 +2489,88 @@ function asFonts(b){
     serifw: lux ? '600' : '400'
   };
 }
+// ---- Search & sharing (SEO), photo galleries and design templates for agent websites ----
+// Everything here is optional. A site saved before these existed has no `seo`, no
+// `design.template` and no gallery, so it renders exactly as it always did (the classic look).
+function asAlt(a){ return esc(String(a||'').replace(/\s+/g,' ').trim().slice(0,250)); }
+function asList(v){ return (Array.isArray(v)?v:String(v||'').split(/[,;\n]+/)).map(function(x){return String(x||'').replace(/\s+/g,' ').trim();}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;}).slice(0,20); }
+const AS_TEMPLATES={classic:1,editorial:1,modern:1};
+function asTemplate(pub){ const t=pub&&pub.design&&pub.design.template; return (t&&AS_TEMPLATES[t])?t:'classic'; }
+function asPageTitle(pub,title){ const s=(pub&&pub.seo)||{}; const b=(pub&&pub.brand)||{}; const c=(pub&&pub.contact)||{}; return String(s.title||'').replace(/\s+/g,' ').trim().slice(0,120)||title||b.name||c.name||'Real Estate'; }
+function asSeoMeta(pub,title,opts){
+  opts=opts||{}; const s=pub.seo||{}; const b=pub.brand||{}; const c=pub.contact||{}; const hero=pub.hero||{};
+  const own=String(s.description||'').replace(/\s+/g,' ').trim().slice(0,300);
+  const desc=own||(hero.subhead?String(hero.subhead).slice(0,160):'');
+  const pageTitle=asPageTitle(pub,title);
+  const areas=asList(s.areas); const topics=asList(s.keywords);
+  const shareImg=s.shareImage?asUrl(s.shareImage):(hero.image?asUrl(hero.image):(b.headshotUrl?asUrl(b.headshotUrl):''));
+  const shareAlt=s.shareImage?(s.shareImageAlt||''):(hero.image?(hero.imageAlt||''):'');
+  const url=opts.url?String(opts.url):'';
+  let h=desc?('<meta name="description" content="'+esc(desc)+'">'):'';
+  if(areas.length||topics.length) h+='<meta name="keywords" content="'+esc(areas.concat(topics).join(', '))+'">';
+  if(url&&opts.canonical) h+='<link rel="canonical" href="'+esc(url)+'">';
+  h+='<meta property="og:type" content="website"><meta property="og:title" content="'+esc(pageTitle)+'">';
+  if(desc) h+='<meta property="og:description" content="'+esc(desc)+'">';
+  if(url) h+='<meta property="og:url" content="'+esc(url)+'">';
+  if(b.name) h+='<meta property="og:site_name" content="'+esc(b.name)+'">';
+  if(shareImg&&/^https?:/i.test(shareImg)){ h+='<meta property="og:image" content="'+esc(shareImg)+'">'+(shareAlt?'<meta property="og:image:alt" content="'+asAlt(shareAlt)+'">':'')+'<meta name="twitter:card" content="summary_large_image">'; }
+  else h+='<meta name="twitter:card" content="summary">';
+  // RealEstateAgent structured data (schema.org) so search engines know who, where and how to reach them.
+  const ld={'@context':'https://schema.org','@type':'RealEstateAgent',name:b.name||c.name||pageTitle};
+  if(desc) ld.description=desc;
+  if(url) ld.url=url;
+  const img=b.headshotUrl?asUrl(b.headshotUrl):shareImg; if(img&&/^https?:/i.test(img)) ld.image=img;
+  if(b.logoUrl&&/^https?:/i.test(asUrl(b.logoUrl))) ld.logo=asUrl(b.logoUrl);
+  if(c.phone) ld.telephone=String(c.phone);
+  if(c.email) ld.email=String(c.email);
+  if(c.name&&c.name!==ld.name) ld.employee={'@type':'Person',name:c.name,jobTitle:'Real Estate Agent'};
+  if(areas.length) ld.areaServed=areas.map(function(a){return {'@type':'Place',name:a};});
+  else if(c.market) ld.areaServed=String(c.market);
+  if(topics.length) ld.knowsAbout=topics;
+  ld.address={'@type':'PostalAddress',addressRegion:'CO',addressCountry:'US'};
+  ld.parentOrganization={'@type':'RealEstateAgent',name:'Jade Real Estate',url:'https://jaderealestate.com'};
+  h+='<script type="application/ld+json">'+jsJson(ld)+'</script>';
+  return h;
+}
+// Extra CSS, only emitted when a site uses a gallery, card photos or a non-classic template.
+function asExtraCss(pub, tpl){
+  const secs=Array.isArray(pub.sections)?pub.sections:[];
+  const gal=secs.some(function(s){return s&&s.type==='gallery'&&s.enabled!==false;});
+  const cimg=secs.some(function(s){return s&&s.type==='services'&&s.enabled!==false&&(s.items||[]).some(function(it){return it&&it.image;});});
+  let css='';
+  if(gal) css+='.as-gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}.as-gn1{grid-template-columns:1fr}.as-gn2{grid-template-columns:1fr 1fr}.as-gi{margin:0}.as-gi img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:14px;background:var(--cream)}.as-gn1 .as-gi img{aspect-ratio:16/9}.as-gi figcaption{font-size:13px;color:#3a4a3c;margin-top:8px}@media(max-width:760px){.as-gallery{grid-template-columns:1fr 1fr;gap:10px}.as-gn1{grid-template-columns:1fr}}';
+  if(cimg) css+='.as-cimg{display:block;width:calc(100% + 40px);margin:-20px -20px 16px;aspect-ratio:3/2;object-fit:cover;border-radius:14px 14px 0 0}';
+  if(tpl==='editorial') css+=AS_CSS_EDITORIAL;
+  if(tpl==='modern') css+=AS_CSS_MODERN;
+  return css?('<style>'+css+'</style>'):'';
+}
+// Editorial: calm, magazine-like. Cream page, split intro with a tall photo, italic serif headings, sharp corners.
+const AS_CSS_EDITORIAL='.as-t-editorial *{border-radius:0!important}.as-t-editorial .as-h2{line-height:1.18}'
+  +'body.as-t-editorial{background:#f2efeb}.as-t-editorial .as-hd{background:rgba(242,239,235,.95);border-bottom:1px solid #a6b6a4}'
+  +'.as-t-editorial h1,.as-t-editorial .as-h2{font-style:italic}'
+  +'.as-t-editorial .as-btn{text-transform:uppercase;letter-spacing:.1em;font-size:12px;padding:13px 22px}.as-t-editorial .as-nav a.as-btn{padding:10px 16px}'
+  +'.as-t-editorial .as-hero{padding:84px 0 72px}.as-t-editorial .as-hero .as-eyebrow{display:flex;align-items:center;gap:12px}.as-t-editorial .as-hero .as-eyebrow:before{content:"";width:34px;height:1px;background:currentColor}'
+  +'.as-t-editorial .as-hero.has-img .as-wrap{display:grid;grid-template-columns:1.05fr .95fr;column-gap:56px;align-items:center}.as-t-editorial .as-heroimg img{margin-top:0;aspect-ratio:4/5;max-height:600px;object-fit:cover}'
+  +'.as-t-editorial .as-sec{border-top:1px solid rgba(27,47,37,.16);padding:64px 0}.as-t-editorial .as-alt{background:#fff}'
+  +'.as-t-editorial .as-h2{color:var(--ink)}.as-t-editorial .as-sec .as-h2:after{content:"";display:block;width:48px;height:2px;background:var(--p);margin-top:14px}.as-t-editorial .as-cta .as-h2:after{background:#fff;margin:14px auto 0}'
+  +'.as-t-editorial .as-card,.as-t-editorial .as-quote,.as-t-editorial .as-res,.as-t-editorial .as-leadform{border-color:rgba(166,182,164,.7)}.as-t-editorial .as-quote blockquote{font-family:var(--serif);font-style:italic;font-size:21px;line-height:1.45}'
+  +'.as-t-editorial .as-gallery{gap:18px}.as-t-editorial .as-gi figcaption{font-style:italic}'
+  +'.as-t-editorial .as-cta{background:#1b2f25}.as-t-editorial .as-cta .as-btn{color:#1b2f25}.as-t-editorial .as-ftr{background:#15201a}'
+  +'@media(max-width:760px){.as-t-editorial .as-hero{padding:56px 0 48px}.as-t-editorial .as-hero.has-img .as-wrap{display:block}.as-t-editorial .as-heroimg img{margin-top:30px;aspect-ratio:4/3}}';
+// Modern: bold and high-contrast. Deep forest intro (with the hero photo behind it), strong rules, sharp corners.
+const AS_CSS_MODERN='.as-t-modern *{border-radius:0!important}.as-t-modern .as-h2{line-height:1.18}'
+  +'.as-t-modern .as-hd{border-bottom:3px solid var(--p)}.as-t-modern .as-nav a{text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:600}'
+  +'.as-t-modern .as-btn{text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:700;padding:14px 24px}.as-t-modern .as-nav a.as-btn{padding:10px 16px}'
+  +'.as-t-modern .as-hero{position:relative;background:#1b2f25;color:#fff;padding:120px 0 104px;overflow:hidden}.as-t-modern .as-hero .as-wrap>*:not(.as-heroimg){position:relative;z-index:2}'
+  +'.as-t-modern .as-hero h1{color:#fff;font-size:clamp(40px,7vw,78px)}.as-t-modern .as-hero p.sub{color:rgba(255,255,255,.86)}.as-t-modern .as-hero .as-eyebrow{color:#a6b6a4}'
+  +'.as-t-modern .as-heroimg{position:absolute;inset:0;z-index:0}.as-t-modern .as-heroimg img{width:100%;height:100%;object-fit:cover;margin:0}.as-t-modern .as-heroimg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(21,32,26,.9) 0%,rgba(21,32,26,.72) 55%,rgba(21,32,26,.45) 100%)}'
+  +'.as-t-modern .as-hero .as-btn{background:#fff;color:#15201a;border-color:#fff}.as-t-modern .as-hero .as-btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.75)}'
+  +'.as-t-modern .as-sec{border-top:0;padding:72px 0}.as-t-modern .as-alt{background:#f2efeb}'
+  +'.as-t-modern .as-h2{color:var(--ink)}.as-t-modern .as-h2:before{content:"";display:block;width:44px;height:4px;background:var(--p);margin-bottom:18px}.as-t-modern .as-cta .as-h2:before{background:#fff;margin:0 auto 18px}'
+  +'.as-t-modern .as-card{border:0;border-top:4px solid var(--p);background:#f2efeb}.as-t-modern .as-alt .as-card{background:#fff}.as-t-modern .as-ct{text-transform:uppercase;letter-spacing:.06em;font-size:14px}'
+  +'.as-t-modern .as-cimg{width:calc(100% + 40px)}.as-t-modern .as-quote{border:0;border-left:4px solid var(--p);background:#f2efeb}'
+  +'.as-t-modern .as-gallery{gap:6px}.as-t-modern .as-cta{background:#1b2f25}.as-t-modern .as-cta .as-btn{color:#1b2f25}.as-t-modern .as-ftr{background:#15201a}'
+  +'@media(max-width:760px){.as-t-modern .as-hero{padding:76px 0 64px}.as-t-modern .as-sec{padding:52px 0}}';
 function renderAgentSite(pub, title, opts){
   opts=opts||{};
   pub=pub||{}; const b=pub.brand||{}; const c=pub.contact||{}; const col=asColors(b); const fn=asFonts(b);
@@ -2499,10 +2582,10 @@ function renderAgentSite(pub, title, opts){
   const logo=b.logoUrl?('<img class="as-logo" src="'+esc(asUrl(b.logoUrl))+'" alt="'+esc(b.name||'')+'">'):('<span class="as-word">'+esc(b.name||c.name||'')+'</span>');
   const cta1=hero.ctaPrimary||{label:'Book a call',href:bookUrl}; const cta2=hero.ctaSecondary;
   const cta1href=tagBook((cta1.href&&cta1.href!=='#'&&!/^#/.test(cta1.href))?asUrl(cta1.href):bookUrl);
-  const heroImg=hero.image?('<div class="as-heroimg"><img src="'+esc(asUrl(hero.image))+'" alt=""></div>'):'';
+  const heroImg=hero.image?('<div class="as-heroimg"><img src="'+esc(asUrl(hero.image))+'" alt="'+asAlt(hero.imageAlt)+'"></div>'):''; const tpl=asTemplate(pub);
   const head='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-    +'<title>'+esc(title||b.name||c.name||'Real Estate')+'</title>'+asFavicon(b)
-    +(hero.subhead?'<meta name="description" content="'+esc(String(hero.subhead).slice(0,160))+'">':'')
+    +'<title>'+esc(asPageTitle(pub,title))+'</title>'+asFavicon(b)
+    +asSeoMeta(pub,title,opts)
     +'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
     +'<link href="'+fn.href+'" rel="stylesheet">'
     +'<style>'
@@ -2537,7 +2620,7 @@ function renderAgentSite(pub, title, opts){
     +'.as-ctastrip{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}.as-pill{display:inline-block;border:1px solid var(--p);color:var(--p);text-decoration:none;font-weight:600;font-size:14px;padding:9px 16px;border-radius:999px}.as-pill:hover{background:var(--p);color:#fff}'
     +'.as-ftr{background:var(--ink);color:#cdd6cc;padding:40px 0;margin-top:0}.as-ftr .as-wrap{max-width:900px}.as-fbrand{font-family:var(--serif);font-size:22px;color:#fff}.as-fc{margin:6px 0 16px}.as-fc a{color:#cdd6cc;text-decoration:none}.as-eho{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;letter-spacing:.04em;color:#fff;margin-bottom:10px}.as-legal{font-size:12px;line-height:1.6;color:#9fb09d;margin:0 0 10px}.as-copy{font-size:12px;color:#7f907d;margin:0}'
     +'@media(max-width:760px){.as-nav{display:none}.as-split,.as-grid3,.as-grid2,.as-lf{grid-template-columns:1fr}}'
-    +'</style></head><body>';
+    +'</style>'+asExtraCss(pub,tpl)+'</head><body'+(tpl!=='classic'?' class="as-t-'+tpl+'"':'')+'>';
   const header='<header class="as-hd"><div class="as-hdin">'+logo+'<nav class="as-nav">'+navItems+'<a class="as-btn" href="'+esc(bookUrl)+'">'+esc((pub.contact&&pub.contact.ctaLabel)||'Book a call')+'</a></nav></div></header>';
   const ctas=Array.isArray(pub.ctas)?pub.ctas.filter(function(c){return c&&c.enabled!==false&&c.href&&String(c.href).trim();}):[];
   const featCtas=ctas.filter(function(c){return c.featured;});
@@ -2545,11 +2628,11 @@ function renderAgentSite(pub, title, opts){
   const ext=function(u){return /^https?:/i.test(String(u||''))?' target="_blank" rel="noreferrer"':'';};
   const heroBtns=featCtas.length?featCtas.map(function(c,i){return '<a class="as-btn'+(i>0?' ghost':'')+'" href="'+esc(tagBook(asUrl(c.href)))+'"'+ext(c.href)+'>'+esc(c.label||'Get in touch')+'</a>';}).join(''):('<a class="as-btn" href="'+esc(cta1href)+'">'+esc(cta1.label||'Book a call')+'</a>'+(cta2&&cta2.label?'<a class="as-btn ghost" href="'+esc(asUrl(cta2.href||'#'))+'">'+esc(cta2.label)+'</a>':''));
   const ctaStrip=restCtas.length?('<section class="as-sec"><div class="as-wrap as-narrow" style="text-align:center"><div class="as-h2" style="font-size:22px">Get in touch</div><div class="as-ctastrip">'+restCtas.map(function(c){return '<a class="as-pill" href="'+esc(tagBook(asUrl(c.href)))+'"'+ext(c.href)+'>'+esc(c.label||'Link')+'</a>';}).join('')+'</div></div></section>'):'';
-  const heroHtml='<section class="as-hero"><div class="as-wrap">'
+  const heroHtml='<section class="as-hero'+(heroImg&&tpl!=='classic'?' has-img':'')+'"><div class="as-wrap">'+(tpl!=='classic'?'<div class="as-htext">':'')
     +(hero.eyebrow?'<div class="as-eyebrow">'+esc(hero.eyebrow)+'</div>':'')
     +'<h1>'+esc(hero.headline||'')+'</h1>'
     +(hero.subhead?'<p class="sub">'+esc(hero.subhead)+'</p>':'')
-    +'<div class="as-hbtns">'+heroBtns+'</div>'
+    +'<div class="as-hbtns">'+heroBtns+'</div>'+(tpl!=='classic'?'</div>':'')
     +heroImg+'</div></section>';
   const body=secs.map(function(s){return asSection(s,pub,opts);}).join('');
   const anyLead=secs.some(function(s){return s&&s.type==='resources'&&s.enabled!==false&&(s.items||[]).some(function(it){return it&&it.lead!==false&&it.resourceId;});});
@@ -2625,7 +2708,7 @@ async function handleCustomDomain(request,url,host){
   if(!row||!row.published||row.kind!=='website'){
     return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Coming soon</title><style>body{font-family:Arial,sans-serif;background:#f2efeb;color:#15201a;display:grid;place-items:center;min-height:100vh;margin:0}p{color:#546751}</style></head><body><div><h1>Coming soon</h1><p>This site isn’t published yet.</p></div></body></html>',{status:404,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}});
   }
-  const html=renderAgentSite(row.published,row.title||'',{slug:row.slug,live:true});
+  const html=renderAgentSite(row.published,row.title||'',{slug:row.slug,live:true,url:'https://'+host+'/',canonical:true});
   return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public, max-age=120'}});
 }
 
@@ -2636,7 +2719,7 @@ async function handleAgentSite(parts, kind){
   let row=null;
   try{ const r=await fetch(`${SB}/rest/v1/rpc/get_agent_site`,{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_slug:slug,p_kind:kind})}); const j=await r.json(); row=Array.isArray(j)?j[0]:(j&&j.published?j:null); }catch(e){}
   if(!row||!row.published) return notFound();
-  const html=kind==='linkbio'?renderLinkBio(row.published,row.title||''):renderAgentSite(row.published,row.title||'',{slug:slug,live:true});
+  const html=kind==='linkbio'?renderLinkBio(row.published,row.title||''):renderAgentSite(row.published,row.title||'',{slug:slug,live:true,url:'https://client.jaderealestate.com/w/'+slug});
   return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public, max-age=120'}});
 }
 
